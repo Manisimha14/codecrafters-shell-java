@@ -2,11 +2,17 @@ import java.util.Scanner;
 
 public class Main {
     public static void main(String[] args) throws Exception {
+        Scanner mani = new Scanner(System.in);
         
-        System.out.print("$ ");
-        Scanner mani= new Scanner(System.in);
-        String command=mani.nextLine();
-        System.out.print(command+":"+" "+"command not found");
-        mani.close();
+       
+        while(true){
+            System.out.print("$ ");
+            String command = mani.nextLine();
+            System.out.println(command + ":" + " " + "command not found");
+
+        }
+        
+        
+        
     }
 }
