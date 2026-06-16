@@ -18,12 +18,30 @@ public class Main {
                 System.out.println(command.substring(5));
             }
            else if(command.startsWith("type ")){
-                if(command.substring(5).equals("exit") || command.substring(5).equals("echo")
-                        || command.substring(5).equals("type")){
-                    System.out.println(command.substring(5) + " " + "is a shell builtin");
-                }else {
-                    System.out.println(command.substring(5)+":"+" "+"not found");
+              String cmd=command.substring(5);
+              if(cmd.equals("exit")||cmd.equals("echo")||cmd.equals("type")){
+                System.out.println(cmd+" "+"is a shell builtin");
+              }else{
+                String pathenv=System.getenv("PATH");
+                String [] directories= pathenv.split(java.io.File.pathSeparator);
+                boolean found=false;
+                for (String directory : directories){
+                    java.io.File file= new java.io.File(directory,cmd);
+                    if(file.exists()&&file.isFile()&& file.canExecute()){
+                        System.out.println(cmd+" is "+file.getAbsolutePath());
+                        found=true;
+                        break;
+                    }
+
                 }
+                if(!found){
+                    System.out.println(cmd + ": not found");
+                }
+
+
+              }
+
+               
                 
 
 
