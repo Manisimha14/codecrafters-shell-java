@@ -47,7 +47,28 @@ public class Main {
 
             }
             else{
-            System.out.println(command + ":" + " " + "command not found");
+                String parts []=command.split(" ");
+                String cmd=parts[0];
+                String pathenv=System.getenv("PATH");
+                String directories []=pathenv.split(java.io.File.pathSeparator);
+                boolean found=false;
+                for(String directory : directories){
+                    java.io.File file= new java.io.File(directory,cmd);
+                    if(file.exists()&& file.isFile()&& file.canExecute()){
+                        
+                        Process process= Runtime.getRuntime().exec(parts);
+                        process.getInputStream().transferTo(System.out);
+                        process.getErrorStream().transferTo(System.err);
+                        process.waitFor();
+                        found=true;
+                        break;
+                    }
+
+                }
+                if(!found){
+                    System.out.println(command + ": command not found");
+                }
+            
             }
 
         }
