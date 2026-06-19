@@ -20,15 +20,22 @@ public class Main {
             }else if(command.equals("pwd")){
                 System.out.println(currentdirectory);
             }else if(command.startsWith("cd")){
-                String path=command.substring(3);
-                java.io.File file = new java.io.File(path);
-                if(file.exists()&& file.isDirectory()){
-                   currentdirectory=file.getAbsolutePath();
+                String path = command.substring(3);
 
-                }else{
-                    System.out.println(
-                        "cd: " + path + ": No such file or directory"
-                    );
+                java.io.File file;
+
+                if (path.startsWith("/")) {
+                    // Absolute path
+                    file = new java.io.File(path);
+                } else {
+                    // Relative path
+                    file = new java.io.File(currentdirectory, path);
+                }
+
+                if (file.exists() && file.isDirectory()) {
+                    currentdirectory = file.getCanonicalPath();
+                } else {
+                    System.out.println("cd: " + path + ": No such file or directory");
                 }
             }
            else if(command.startsWith("type ")){
