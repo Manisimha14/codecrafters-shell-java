@@ -16,10 +16,13 @@ public class Main {
             }
             if(command.startsWith("echo ")){
                 System.out.println(command.substring(5));
+            }else if(command.startsWith("pwd")){
+                System.out.println(System.getProperty("user.dir"));
             }
            else if(command.startsWith("type ")){
               String cmd=command.substring(5);
-              if(cmd.equals("exit")||cmd.equals("echo")||cmd.equals("type")){
+              if(cmd.equals("exit")||cmd.equals("echo")||cmd.equals("type")||
+               cmd.equals("pwd")){
                 System.out.println(cmd+" "+"is a shell builtin");
               }else{
                 String pathenv=System.getenv("PATH");
