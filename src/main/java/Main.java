@@ -23,6 +23,9 @@ public class Main {
                 String path = command.substring(3);
 
                 java.io.File file;
+                if(path.equals("~")){
+                    path=System.getenv("HOME");
+                }
 
                 if (path.startsWith("/")) {
                     // Absolute path
