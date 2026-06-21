@@ -4,7 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
 
+
 public class Main {
+    private static int nextJobId = 1;
     public static List<String> parseCommand(String command) {
 
         List<String> result = new ArrayList<>();
@@ -96,6 +98,12 @@ public class Main {
             if (parts.isEmpty()) {
                 continue;
             }
+            boolean background = false;
+
+            if (!parts.isEmpty() && parts.get(parts.size() - 1).equals("&")) {
+                background = true;
+                parts.remove(parts.size() - 1);
+            }
             String outputfile = null;
             String errorfile = null;
             boolean appendoutput = false;
@@ -137,6 +145,8 @@ public class Main {
                     break;
                 }
             }
+           
+
 
             String cmd = parts.get(0);
 
@@ -229,7 +239,7 @@ public class Main {
                 }
 
             }else if(cmd.equals("jobs")){
-                
+
             }
              else {
 
@@ -259,39 +269,47 @@ public class Main {
                         }
 
                         Process process = pb.start();
-
-                        Thread stdoutThread = null;
-
-                        if (outputfile == null) {
-                            stdoutThread = new Thread(() -> {
-                                try {
-                                    process.getInputStream().transferTo(System.out);
-                                } catch (java.io.IOException e) {
-
-                                }
-                            });
-                            stdoutThread.start();
+                        if (background) {
+                            System.out.println("[" + nextJobId++ + "] " + process.pid());
+                            found = true;
+                            break;
                         }
-                        Thread stderrThread = null;
+                        if(!background){
+                            Thread stdoutThread = null;
 
-                        if (errorfile == null) {
-                            stderrThread = new Thread(() -> {
-                                try {
-                                    process.getErrorStream().transferTo(System.err);
-                                } catch (IOException e) {
-                                }
-                            });
-                            stderrThread.start();
+                            if (outputfile == null) {
+                                stdoutThread = new Thread(() -> {
+                                    try {
+                                        process.getInputStream().transferTo(System.out);
+                                    } catch (java.io.IOException e) {
+
+                                    }
+                                });
+                                stdoutThread.start();
+                            }
+                            Thread stderrThread = null;
+
+                            if (errorfile == null) {
+                                stderrThread = new Thread(() -> {
+                                    try {
+                                        process.getErrorStream().transferTo(System.err);
+                                    } catch (IOException e) {
+                                    }
+                                });
+                                stderrThread.start();
+                            }
+
+                            if (stdoutThread != null) {
+                                stdoutThread.join();
+                            }
+
+                            if (stderrThread != null) {
+                                stderrThread.join();
+                            }
+                            process.waitFor();
                         }
 
-                        if (stdoutThread != null) {
-                            stdoutThread.join();
-                        }
-
-                        if (stderrThread != null) {
-                            stderrThread.join();
-                        }
-                        process.waitFor();
+                     
 
                         found = true;
                         break;
