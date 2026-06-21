@@ -251,6 +251,9 @@ public class Main {
                     if (file.exists() && file.isFile() && file.canExecute()) {
 
                         ProcessBuilder pb = new ProcessBuilder(parts);
+                        if (background) {
+                            pb.inheritIO();
+                        }
 
                         if (outputfile != null) {
                             if (appendoutput) {
