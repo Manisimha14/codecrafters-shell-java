@@ -10,18 +10,24 @@ public class Main {
         StringBuilder current = new StringBuilder();
 
         boolean insideQuote = false;
+        boolean insideDoubleQuote = false;
 
         for (int i = 0; i < command.length(); i++) {
 
             char ch = command.charAt(i);
 
             // Toggle quote mode
-            if (ch == '\'') {
+            if (ch == '\'' && !insideDoubleQuote) {
                 insideQuote = !insideQuote;
+                continue;
+            }
+            if (ch == '"' && !insideQuote) {
+                insideDoubleQuote = !insideDoubleQuote;
+                continue;
             }
 
             // Space outside quotes separates arguments
-            else if (Character.isWhitespace(ch) && !insideQuote) {
+            else if (Character.isWhitespace(ch) && !insideQuote && !insideDoubleQuote) {
 
                 // Ignore multiple consecutive spaces
                 if (current.length() > 0) {
