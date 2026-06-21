@@ -11,10 +11,20 @@ public class Main {
 
         boolean insideQuote = false;
         boolean insideDoubleQuote = false;
+        boolean escaping = false;
 
         for (int i = 0; i < command.length(); i++) {
 
             char ch = command.charAt(i);
+            if (escaping) {
+                current.append(ch);
+                escaping = false;
+                continue;
+            }
+            if (ch == '\\' && !insideQuote && !insideDoubleQuote) {
+                escaping = true;
+                continue;
+            }
 
             // Toggle quote mode
             if (ch == '\'' && !insideDoubleQuote) {
