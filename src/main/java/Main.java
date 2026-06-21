@@ -94,15 +94,49 @@ public class Main {
             if (parts.isEmpty()) {
                 continue;
             }
+            String outputfile=null;
+            for(int index=0;index<parts.size();index++){
+                if(parts.get(index).equals(">") || parts.get(index).equals("1>")){
+                    if(index+1<parts.size()){
+                        outputfile=parts.get(index+1);
+                        parts = new ArrayList<>(parts.subList(0, index));
+                    }
+                    break;
+                }
+            }
 
             String cmd = parts.get(0);
 
             if (cmd.equals("echo")) {
+                String text=String.join(" ",parts.subList(1, parts.size()));
+                if(outputfile!=null){
+                    try (java.io.FileOutputStream fos= new java.io.FileOutputStream(outputfile)){
+                        fos.write((text+System.lineSeparator()).getBytes());
 
-                System.out.println(String.join(" ", parts.subList(1, parts.size())));
+                        
+                    } catch (Exception e) {
+                        System.out.println(e);
+                        
+                    }
+                }else{
+                    System.out.println(text);
+                }
+
+               
 
             } else if (cmd.equals("pwd")) {
-                System.out.println(currentdirectory);
+                if (outputfile != null) {
+                    try (java.io.FileOutputStream fos = new java.io.FileOutputStream(outputfile)) {
+                        fos.write((currentdirectory + System.lineSeparator()).getBytes());
+
+                    } catch (Exception e) {
+                        System.out.println(e);
+
+                    }
+                } else {
+                    System.out.println(currentdirectory);
+                }
+               
 
             } else if (cmd.equals("cd")) {
 
@@ -168,15 +202,26 @@ public class Main {
                     java.io.File file = new java.io.File(directory, cmd);
                     if (file.exists() && file.isFile() && file.canExecute()) {
 
-                        Process process = Runtime.getRuntime().exec(parts.toArray(new String[0]));
+                        ProcessBuilder pb = new ProcessBuilder(parts);
 
-                        Thread stdoutThread = new Thread(() -> {
-                            try {
-                                process.getInputStream().transferTo(System.out);
-                            } catch (java.io.IOException e) {
+                        if (outputfile != null) {
+                            pb.redirectOutput(new java.io.File(outputfile));
+                        }
 
-                            }
-                        });
+                        Process process = pb.start();
+
+                        Thread stdoutThread = null;
+
+                        if (outputfile == null) {
+                            stdoutThread = new Thread(() -> {
+                                try {
+                                    process.getInputStream().transferTo(System.out);
+                                } catch (java.io.IOException e) {
+
+                                }
+                            });
+                            stdoutThread.start();
+                        }
                         Thread stderrThread = new Thread(() -> {
                             try {
                                 process.getErrorStream().transferTo(System.err);
@@ -184,9 +229,12 @@ public class Main {
 
                             }
                         });
-                        stdoutThread.start();
+                        
                         stderrThread.start();
-                        stdoutThread.join();
+                        if (stdoutThread != null) {
+                            stdoutThread.join();
+                        }
+
                         stderrThread.join();
                         process.waitFor();
 
