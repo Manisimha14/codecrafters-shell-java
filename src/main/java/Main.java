@@ -208,7 +208,7 @@ public class Main {
                 } else {
                     String target = parts.get(1);
                     if (target.equals("exit") || target.equals("echo") || target.equals("type") ||
-                            target.equals("pwd") || target.equals("cd")) {
+                            target.equals("pwd") || target.equals("cd") || target.equals("jobs")) {
                         System.out.println(target + " is a shell builtin");
                     } else {
                         String pathenv = System.getenv("PATH");
@@ -228,7 +228,10 @@ public class Main {
                     }
                 }
 
-            } else {
+            }else if(cmd.equals("jobs")){
+                
+            }
+             else {
 
                 String pathenv = System.getenv("PATH");
                 String[] directories = pathenv.split(java.io.File.pathSeparator);
