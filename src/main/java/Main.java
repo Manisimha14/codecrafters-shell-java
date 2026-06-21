@@ -34,7 +34,6 @@ public class Main {
                     }
                 }
 
-                // Not an escapable character.
                 current.append('\\');
                 continue;
             }
@@ -43,7 +42,6 @@ public class Main {
                 continue;
             }
 
-            // Toggle quote mode
             if (ch == '\'' && !insideDoubleQuote) {
                 insideQuote = !insideQuote;
                 continue;
@@ -53,10 +51,8 @@ public class Main {
                 continue;
             }
 
-            // Space outside quotes separates arguments
             else if (Character.isWhitespace(ch) && !insideQuote && !insideDoubleQuote) {
 
-                // Ignore multiple consecutive spaces
                 if (current.length() > 0) {
                     result.add(current.toString());
                     current.setLength(0);
@@ -64,13 +60,11 @@ public class Main {
 
             }
 
-            // Normal character
             else {
                 current.append(ch);
             }
         }
 
-        // Add the final argument
         if (current.length() > 0) {
             result.add(current.toString());
         }
@@ -84,23 +78,40 @@ public class Main {
 
         while (true) {
             System.out.print("$ ");
-            String command = mani.nextLine();
-            if (command.equals("exit")) {
-                mani.close();
+            if (!mani.hasNextLine()) {
 
                 break;
-
             }
-            if (command.startsWith("echo ")) {
-                List<String> parts = parseCommand(command);
+            String command = mani.nextLine();
 
-                // parts.get(0) is "echo" itself, so print everything after it
+            if (command.equals("exit") || command.equals("exit 0")) {
+                mani.close();
+                break;
+            }
+
+            List<String> parts = parseCommand(command);
+
+            if (parts.isEmpty()) {
+                continue;
+            }
+
+            String cmd = parts.get(0);
+
+            if (cmd.equals("echo")) {
+
                 System.out.println(String.join(" ", parts.subList(1, parts.size())));
 
-            } else if (command.equals("pwd")) {
+            } else if (cmd.equals("pwd")) {
                 System.out.println(currentdirectory);
-            } else if (command.startsWith("cd")) {
-                String path = command.substring(3);
+
+            } else if (cmd.equals("cd")) {
+
+                String path;
+                if (parts.size() < 2) {
+                    path = System.getenv("HOME");
+                } else {
+                    path = parts.get(1);
+                }
 
                 java.io.File file;
                 if (path.equals("~")) {
@@ -108,10 +119,10 @@ public class Main {
                 }
 
                 if (path.startsWith("/")) {
-                    // Absolute path
+
                     file = new java.io.File(path);
                 } else {
-                    // Relative path
+
                     file = new java.io.File(currentdirectory, path);
                 }
 
@@ -120,56 +131,73 @@ public class Main {
                 } else {
                     System.out.println("cd: " + path + ": No such file or directory");
                 }
-            } else if (command.startsWith("type ")) {
-                String cmd = command.substring(5);
-                if (cmd.equals("exit") || cmd.equals("echo") || cmd.equals("type") ||
-                        cmd.equals("pwd") || cmd.equals("cd")) {
-                    System.out.println(cmd + " " + "is a shell builtin");
+
+            } else if (cmd.equals("type")) {
+
+                if (parts.size() < 2) {
+                    System.out.println("type: missing argument");
                 } else {
-                    String pathenv = System.getenv("PATH");
-                    String[] directories = pathenv.split(java.io.File.pathSeparator);
-                    boolean found = false;
-                    for (String directory : directories) {
-                        java.io.File file = new java.io.File(directory, cmd);
-                        if (file.exists() && file.isFile() && file.canExecute()) {
-                            System.out.println(cmd + " is " + file.getAbsolutePath());
-                            found = true;
-                            break;
+                    String target = parts.get(1);
+                    if (target.equals("exit") || target.equals("echo") || target.equals("type") ||
+                            target.equals("pwd") || target.equals("cd")) {
+                        System.out.println(target + " is a shell builtin");
+                    } else {
+                        String pathenv = System.getenv("PATH");
+                        String[] directories = pathenv.split(java.io.File.pathSeparator);
+                        boolean found = false;
+                        for (String directory : directories) {
+                            java.io.File file = new java.io.File(directory, target);
+                            if (file.exists() && file.isFile() && file.canExecute()) {
+                                System.out.println(target + " is " + file.getAbsolutePath());
+                                found = true;
+                                break;
+                            }
                         }
-
+                        if (!found) {
+                            System.out.println(target + ": not found");
+                        }
                     }
-                    if (!found) {
-                        System.out.println(cmd + ": not found");
-                    }
-
                 }
 
             } else {
-                List<String> partsList = parseCommand(command);
-                String cmd = partsList.get(0);
+
                 String pathenv = System.getenv("PATH");
-                String directories[] = pathenv.split(java.io.File.pathSeparator);
+                String[] directories = pathenv.split(java.io.File.pathSeparator);
                 boolean found = false;
                 for (String directory : directories) {
                     java.io.File file = new java.io.File(directory, cmd);
                     if (file.exists() && file.isFile() && file.canExecute()) {
 
-                        Process process = Runtime.getRuntime().exec(partsList.toArray(new String[0]));
-                        process.getInputStream().transferTo(System.out);
-                        process.getErrorStream().transferTo(System.err);
+                        Process process = Runtime.getRuntime().exec(parts.toArray(new String[0]));
+
+                        Thread stdoutThread = new Thread(() -> {
+                            try {
+                                process.getInputStream().transferTo(System.out);
+                            } catch (java.io.IOException e) {
+
+                            }
+                        });
+                        Thread stderrThread = new Thread(() -> {
+                            try {
+                                process.getErrorStream().transferTo(System.err);
+                            } catch (java.io.IOException e) {
+
+                            }
+                        });
+                        stdoutThread.start();
+                        stderrThread.start();
+                        stdoutThread.join();
+                        stderrThread.join();
                         process.waitFor();
+
                         found = true;
                         break;
                     }
-
                 }
                 if (!found) {
-                    System.out.println(command + ": command not found");
+                    System.out.println(cmd + ": command not found");
                 }
-
             }
-
         }
-
     }
 }
