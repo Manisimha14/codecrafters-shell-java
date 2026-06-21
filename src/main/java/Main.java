@@ -21,6 +21,23 @@ public class Main {
                 escaping = false;
                 continue;
             }
+            if (insideDoubleQuote && ch == '\\') {
+
+                if (i + 1 < command.length()) {
+
+                    char next = command.charAt(i + 1);
+
+                    if (next == '"' || next == '\\') {
+
+                        escaping = true;
+                        continue;
+                    }
+                }
+
+                // Not an escapable character.
+                current.append('\\');
+                continue;
+            }
             if (ch == '\\' && !insideQuote && !insideDoubleQuote) {
                 escaping = true;
                 continue;
