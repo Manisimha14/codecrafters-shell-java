@@ -265,13 +265,16 @@ public class Main {
                 for (Job job : currentJobs) {
 
                     if (job.process.isAlive()) {
-
-                        job.status = "Running";
-
+                        try {
+                            job.process.exitValue(); // Reap if already exited
+                            job.status = "Done";
+                            finishedJobs.add(job);
+                        } catch (IllegalThreadStateException e) {
+                            // Process is still running
+                            job.status = "Running";
+                        }
                     } else {
-
                         job.status = "Done";
-
                         finishedJobs.add(job);
                     }
 
