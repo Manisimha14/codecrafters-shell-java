@@ -6,7 +6,22 @@ import java.util.Scanner;
 
 
 public class Main {
+    static class Job {
+
+        int jobId;
+        Process process;
+        String command;
+        String status;
+
+        Job(int jobId, Process process, String command) {
+            this.jobId = jobId;
+            this.process = process;
+            this.command = command;
+            this.status = "Running";
+        }
+    }
     private static int nextJobId = 1;
+    private static List<Job> jobs = new ArrayList<>();
     public static List<String> parseCommand(String command) {
 
         List<String> result = new ArrayList<>();
@@ -98,6 +113,7 @@ public class Main {
             if (parts.isEmpty()) {
                 continue;
             }
+            String originalCommand = command;
             boolean background = false;
 
             if (!parts.isEmpty() && parts.get(parts.size() - 1).equals("&")) {
@@ -238,9 +254,23 @@ public class Main {
                     }
                 }
 
-            }else if(cmd.equals("jobs")){
-
             }
+            else if (cmd.equals("jobs")) {
+
+                for (Job job : jobs) {
+
+                    if (job.process.isAlive()) {
+
+                        System.out.printf(
+                                "[%d]+  %-24s%s%n",
+                                job.jobId,
+                                "Running",
+                                job.command);
+
+                    }
+                }
+            }
+            
              else {
 
                 String pathenv = System.getenv("PATH");
@@ -273,9 +303,16 @@ public class Main {
 
                         Process process = pb.start();
                         if (background) {
-                            System.out.println("[" + nextJobId++ + "] " + process.pid());
+                            Job job = new Job(nextJobId, process, originalCommand);
+                            jobs.add(job);
+
+                            System.out.println("[" + nextJobId + "] " + process.pid());
+
+                            nextJobId++;
+
                             found = true;
                             break;
+
                         }
                         if(!background){
                             Thread stdoutThread = null;
