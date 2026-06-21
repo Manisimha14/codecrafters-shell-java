@@ -1,0 +1,2 @@
+echo apple-orange | more
+exit
