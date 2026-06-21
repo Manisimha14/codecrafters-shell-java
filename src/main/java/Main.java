@@ -7,6 +7,48 @@ import java.util.concurrent.TimeUnit;
 
 
 public class Main {
+    private static void reapJobs() throws InterruptedException {
+
+        List<Job> currentJobs = new ArrayList<>(jobs);
+        List<Job> finishedJobs = new ArrayList<>();
+
+        // Update status of every job
+        for (Job job : currentJobs) {
+
+            if (job.process.waitFor(0, TimeUnit.SECONDS)) {
+                job.status = "Done";
+                finishedJobs.add(job);
+            } else {
+                job.status = "Running";
+            }
+        }
+
+        // Print all jobs in job-number order
+        for (int i = 0; i < currentJobs.size(); i++) {
+
+            Job job = currentJobs.get(i);
+
+            char marker = ' ';
+
+            if (i == currentJobs.size() - 1)
+                marker = '+';
+            else if (i == currentJobs.size() - 2)
+                marker = '-';
+
+            if (job.status.equals("Done")) {
+
+                System.out.printf(
+                        "[%d]%c  %-24s%s%n",
+                        job.jobId,
+                        marker,
+                        "Done",
+                        job.command.replaceFirst("\\s*&\\s*$", ""));
+            }
+        }
+
+        jobs.removeAll(finishedJobs);
+    }
+
     static class Job {
 
         int jobId;
@@ -21,8 +63,10 @@ public class Main {
             this.status = "Running";
         }
     }
+
     private static int nextJobId = 1;
     private static List<Job> jobs = new ArrayList<>();
+
     public static List<String> parseCommand(String command) {
 
         List<String> result = new ArrayList<>();
@@ -97,12 +141,15 @@ public class Main {
         String currentdirectory = System.getProperty("user.dir");
 
         while (true) {
+            
             System.out.print("$ ");
             if (!mani.hasNextLine()) {
 
                 break;
             }
             String command = mani.nextLine();
+            
+           
 
             if (command.equals("exit") || command.equals("exit 0")) {
                 mani.close();
@@ -121,11 +168,11 @@ public class Main {
                 background = true;
                 parts.remove(parts.size() - 1);
             }
-            
+
             String outputfile = null;
             String errorfile = null;
             boolean appendoutput = false;
-            boolean appenderror=false;
+            boolean appenderror = false;
             for (int index = 0; index < parts.size(); index++) {
                 String token = parts.get(index);
                 if (token.equals(">") || token.equals("1>")) {
@@ -163,8 +210,6 @@ public class Main {
                     break;
                 }
             }
-           
-
 
             String cmd = parts.get(0);
 
@@ -256,14 +301,16 @@ public class Main {
                     }
                 }
 
-            }
-            else if (cmd.equals("jobs")) {
+            } else if (cmd.equals("jobs")) {
+
                 List<Job> runningJobs = new ArrayList<>();
                 List<Job> currentJobs = new ArrayList<>(jobs);
                 List<Job> finishedJobs = new ArrayList<>();
                 for (Job job : currentJobs) {
 
-                    if (job.process.waitFor(0, TimeUnit.SECONDS)) {
+                    if (!job.process.isAlive()) {
+
+                        job.process.waitFor(); // reap it
 
                         job.status = "Done";
                         finishedJobs.add(job);
@@ -272,6 +319,7 @@ public class Main {
 
                         job.status = "Running";
                     }
+
                 }
 
                 for (Job job : jobs) {
@@ -288,7 +336,6 @@ public class Main {
 
                     if (i == currentJobs.size() - 1)
                         marker = '+';
-
                     else if (i == currentJobs.size() - 2)
                         marker = '-';
 
@@ -304,14 +351,11 @@ public class Main {
                             marker,
                             job.status,
                             displayCommand);
-
                 }
                 jobs.removeAll(finishedJobs);
-
-                
             }
-            
-             else {
+
+            else {
 
                 String pathenv = System.getenv("PATH");
                 String[] directories = pathenv.split(java.io.File.pathSeparator);
@@ -354,7 +398,7 @@ public class Main {
                             break;
 
                         }
-                        if(!background){
+                        if (!background) {
                             Thread stdoutThread = null;
 
                             if (outputfile == null) {
@@ -389,8 +433,6 @@ public class Main {
                             process.waitFor();
                         }
 
-                     
-
                         found = true;
                         break;
                     }
@@ -398,6 +440,9 @@ public class Main {
                 if (!found) {
                     System.out.println(cmd + ": command not found");
                 }
+            }
+            if (!cmd.equals("jobs")) {
+                reapJobs();
             }
         }
     }
