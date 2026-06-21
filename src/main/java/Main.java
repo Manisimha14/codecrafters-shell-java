@@ -1,3 +1,4 @@
+import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -97,11 +98,14 @@ public class Main {
             }
             String outputfile = null;
             String errorfile = null;
+            boolean appendoutput = false;
+            boolean appenderror=false;
             for (int index = 0; index < parts.size(); index++) {
                 String token = parts.get(index);
                 if (token.equals(">") || token.equals("1>")) {
                     if (index + 1 < parts.size()) {
                         outputfile = parts.get(index + 1);
+                        appendoutput = false;
                         parts = new ArrayList<>(parts.subList(0, index));
                     }
                     break;
@@ -110,6 +114,24 @@ public class Main {
 
                     if (index + 1 < parts.size()) {
                         errorfile = parts.get(index + 1);
+                        appenderror = false;
+                        parts = new ArrayList<>(parts.subList(0, index));
+                    }
+                    break;
+                }
+                if (token.equals(">>") || token.equals("1>>")) {
+                    if (index + 1 < parts.size()) {
+                        outputfile = parts.get(index + 1);
+                        appendoutput = true;
+                        parts = new ArrayList<>(parts.subList(0, index));
+                    }
+                    break;
+                }
+                if (token.equals("2>>")) {
+
+                    if (index + 1 < parts.size()) {
+                        errorfile = parts.get(index + 1);
+                        appenderror = true;
                         parts = new ArrayList<>(parts.subList(0, index));
                     }
                     break;
@@ -121,10 +143,10 @@ public class Main {
             if (cmd.equals("echo")) {
                 String text = String.join(" ", parts.subList(1, parts.size()));
                 if (errorfile != null) {
-                    new java.io.FileOutputStream(errorfile).close();
+                    new java.io.FileOutputStream(errorfile, appenderror).close();
                 }
                 if (outputfile != null) {
-                    try (java.io.FileOutputStream fos = new java.io.FileOutputStream(outputfile)) {
+                    try (java.io.FileOutputStream fos = new java.io.FileOutputStream(outputfile, appendoutput)) {
                         fos.write((text + System.lineSeparator()).getBytes());
 
                     } catch (Exception e) {
@@ -137,10 +159,10 @@ public class Main {
 
             } else if (cmd.equals("pwd")) {
                 if (errorfile != null) {
-                    new java.io.FileOutputStream(errorfile).close();
+                    new java.io.FileOutputStream(errorfile, appenderror).close();
                 }
                 if (outputfile != null) {
-                    try (java.io.FileOutputStream fos = new java.io.FileOutputStream(outputfile)) {
+                    try (java.io.FileOutputStream fos = new java.io.FileOutputStream(outputfile, appendoutput)) {
                         fos.write((currentdirectory + System.lineSeparator()).getBytes());
 
                     } catch (Exception e) {
@@ -218,10 +240,19 @@ public class Main {
                         ProcessBuilder pb = new ProcessBuilder(parts);
 
                         if (outputfile != null) {
-                            pb.redirectOutput(new java.io.File(outputfile));
+                            if (appendoutput) {
+                                pb.redirectOutput(ProcessBuilder.Redirect.appendTo(new File(outputfile)));
+                            } else {
+                                pb.redirectOutput(ProcessBuilder.Redirect.to(new File(outputfile)));
+                            }
+
                         }
                         if (errorfile != null) {
-                            pb.redirectError(new java.io.File(errorfile));
+                            if (appenderror) {
+                                pb.redirectError(ProcessBuilder.Redirect.appendTo(new File(errorfile)));
+                            } else {
+                                pb.redirectError(ProcessBuilder.Redirect.to(new File(errorfile)));
+                            }
                         }
 
                         Process process = pb.start();
@@ -250,7 +281,6 @@ public class Main {
                             stderrThread.start();
                         }
 
-                       
                         if (stdoutThread != null) {
                             stdoutThread.join();
                         }
