@@ -120,6 +120,9 @@ public class Main {
                 background = true;
                 parts.remove(parts.size() - 1);
             }
+            if (background) {
+                originalCommand = originalCommand.replaceFirst("\\s*&\\s*$", "");
+            }
             String outputfile = null;
             String errorfile = null;
             boolean appendoutput = false;
@@ -257,6 +260,22 @@ public class Main {
             }
             else if (cmd.equals("jobs")) {
                 List<Job> runningJobs = new ArrayList<>();
+                List<Job> currentJobs = new ArrayList<>(jobs);
+                List<Job> finishedJobs = new ArrayList<>();
+                for (Job job : currentJobs) {
+
+                    if (job.process.isAlive()) {
+
+                        job.status = "Running";
+
+                    } else {
+
+                        job.status = "Done";
+
+                        finishedJobs.add(job);
+                    }
+
+                }
 
                 for (Job job : jobs) {
                     if (job.process.isAlive()) {
@@ -264,17 +283,17 @@ public class Main {
                     }
                 }
 
-                for (int i = 0; i < runningJobs.size(); i++) {
+                for (int i = 0; i < currentJobs.size(); i++) {
 
-                    Job job = runningJobs.get(i);
+                    Job job = currentJobs.get(i);
 
                     char marker = ' ';
 
-                    if (i == runningJobs.size() - 1) {
+                    if (i == currentJobs.size() - 1)
                         marker = '+';
-                    } else if (i == runningJobs.size() - 2) {
+
+                    else if (i == currentJobs.size() - 2)
                         marker = '-';
-                    }
 
                     System.out.printf(
                             "[%d]%c  %-24s%s%n",
@@ -282,7 +301,9 @@ public class Main {
                             marker,
                             job.status,
                             job.command);
+
                 }
+                jobs.removeAll(finishedJobs);
 
                 
             }
