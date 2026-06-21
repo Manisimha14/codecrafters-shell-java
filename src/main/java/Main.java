@@ -64,7 +64,6 @@ public class Main {
         }
     }
 
-    private static int nextJobId = 1;
     private static List<Job> jobs = new ArrayList<>();
 
     public static List<String> parseCommand(String command) {
@@ -134,6 +133,23 @@ public class Main {
         }
 
         return result;
+    }
+
+    private static int getNextJobId() {
+
+        if (jobs.isEmpty()) {
+            return 1;
+        }
+    
+        int max = 0;
+    
+        for (Job job : jobs) {
+            if (job.jobId > max) {
+                max = job.jobId;
+            }
+        }
+    
+        return max + 1;
     }
 
     public static void main(String[] args) throws Exception {
@@ -387,15 +403,12 @@ public class Main {
 
                         Process process = pb.start();
                         if (background) {
-                            Job job = new Job(nextJobId, process, originalCommand);
+                            int jobId = getNextJobId();
+
+                            Job job = new Job(jobId, process, originalCommand);
                             jobs.add(job);
 
-                            System.out.println("[" + nextJobId + "] " + process.pid());
-
-                            nextJobId++;
-
-                            found = true;
-                            break;
+                            System.out.println("[" + jobId + "] " + process.pid());
 
                         }
                         if (!background) {
