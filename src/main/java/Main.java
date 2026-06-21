@@ -3,6 +3,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
+import java.util.concurrent.TimeUnit;
 
 
 public class Main {
@@ -120,9 +121,7 @@ public class Main {
                 background = true;
                 parts.remove(parts.size() - 1);
             }
-            if (background) {
-                originalCommand = originalCommand.replaceFirst("\\s*&\\s*$", "");
-            }
+            
             String outputfile = null;
             String errorfile = null;
             boolean appendoutput = false;
@@ -264,20 +263,15 @@ public class Main {
                 List<Job> finishedJobs = new ArrayList<>();
                 for (Job job : currentJobs) {
 
-                    if (job.process.isAlive()) {
-                        try {
-                            job.process.exitValue(); // Reap if already exited
-                            job.status = "Done";
-                            finishedJobs.add(job);
-                        } catch (IllegalThreadStateException e) {
-                            // Process is still running
-                            job.status = "Running";
-                        }
-                    } else {
+                    if (job.process.waitFor(0, TimeUnit.SECONDS)) {
+
                         job.status = "Done";
                         finishedJobs.add(job);
-                    }
 
+                    } else {
+
+                        job.status = "Running";
+                    }
                 }
 
                 for (Job job : jobs) {
@@ -298,12 +292,18 @@ public class Main {
                     else if (i == currentJobs.size() - 2)
                         marker = '-';
 
+                    String displayCommand = job.command;
+
+                    if (job.status.equals("Done")) {
+                        displayCommand = displayCommand.replaceFirst("\\s*&\\s*$", "");
+                    }
+
                     System.out.printf(
                             "[%d]%c  %-24s%s%n",
                             job.jobId,
                             marker,
                             job.status,
-                            job.command);
+                            displayCommand);
 
                 }
                 jobs.removeAll(finishedJobs);
