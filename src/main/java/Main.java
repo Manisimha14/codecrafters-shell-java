@@ -485,45 +485,53 @@ public class Main {
 
             List<String> pipelineSegments = splitPipeline(command);
 
-            if (pipelineSegments.size() == 2) {
-                List<String> leftParts = parseCommand(pipelineSegments.get(0));
-                List<String> rightParts = parseCommand(pipelineSegments.get(1));
+            if (pipelineSegments.size() >= 2) {
+                List<List<String>> pipelineCommands = new ArrayList<>();
+                boolean hasBuiltinStage = false;
 
-                if (leftParts.isEmpty() || rightParts.isEmpty()) {
+                for (String segment : pipelineSegments) {
+                    List<String> stageParts = parseCommand(segment);
+                    if (stageParts.isEmpty()) {
+                        pipelineCommands.clear();
+                        break;
+                    }
+                    if (isBuiltin(stageParts.get(0))) {
+                        hasBuiltinStage = true;
+                    }
+                    pipelineCommands.add(stageParts);
+                }
+
+                if (pipelineCommands.isEmpty()) {
                     continue;
                 }
 
-                String leftCommand = leftParts.get(0);
-                String rightCommand = rightParts.get(0);
+                boolean missingCommand = false;
+                for (List<String> stageParts : pipelineCommands) {
+                    String stageCommand = stageParts.get(0);
+                    if (!isBuiltin(stageCommand) && !commandExists(stageCommand)) {
+                        System.out.println(stageCommand + ": command not found");
+                        reapJobs();
+                        missingCommand = true;
+                        break;
+                    }
+                }
 
-                boolean leftBuiltin = isBuiltin(leftCommand);
-                boolean rightBuiltin = isBuiltin(rightCommand);
-
-                if (!leftBuiltin && !commandExists(leftCommand)) {
-                    System.out.println(leftCommand + ": command not found");
-                    reapJobs();
+                if (missingCommand) {
                     continue;
                 }
 
-                if (!rightBuiltin && !commandExists(rightCommand)) {
-                    System.out.println(rightCommand + ": command not found");
-                    reapJobs();
-                    continue;
-                }
-
-                if (!leftBuiltin && !rightBuiltin && useResolvedCommandForExecution()) {
-                    leftParts.set(0, resolveCommandPath(leftCommand));
-                    rightParts.set(0, resolveCommandPath(rightCommand));
-                }
-
-                if (!leftBuiltin && !rightBuiltin) {
+                if (!hasBuiltinStage) {
                     List<ProcessBuilder> builders = new ArrayList<>();
-                    ProcessBuilder leftBuilder = new ProcessBuilder(leftParts);
-                    ProcessBuilder rightBuilder = new ProcessBuilder(rightParts);
-                    leftBuilder.directory(new File(currentdirectory));
-                    rightBuilder.directory(new File(currentdirectory));
-                    builders.add(leftBuilder);
-                    builders.add(rightBuilder);
+                    for (List<String> stageParts : pipelineCommands) {
+                        List<String> commandParts = new ArrayList<>(stageParts);
+                        if (useResolvedCommandForExecution()) {
+                            commandParts.set(0, resolveCommandPath(stageParts.get(0)));
+                        }
+
+                        ProcessBuilder builder = new ProcessBuilder(commandParts);
+                        builder.directory(new File(currentdirectory));
+                        builders.add(builder);
+                    }
 
                     List<Process> processes = ProcessBuilder.startPipeline(builders);
                     Process lastProcess = processes.get(processes.size() - 1);
@@ -556,20 +564,48 @@ public class Main {
                         process.waitFor();
                     }
                 } else {
-                    java.io.ByteArrayOutputStream pipelineBuffer = new java.io.ByteArrayOutputStream();
+                    byte[] pipelineInput = null;
 
-                    if (leftBuiltin) {
-                        BuiltinExecutionResult result = executeBuiltin(leftParts, currentdirectory, pipelineBuffer, System.err);
-                        currentdirectory = result.currentDirectory;
-                    } else {
-                        executeExternalCommand(leftParts, currentdirectory, null, pipelineBuffer, System.err);
-                    }
+                    for (int index = 0; index < pipelineCommands.size(); index++) {
+                        List<String> stageParts = pipelineCommands.get(index);
+                        boolean lastStage = index == pipelineCommands.size() - 1;
+                        boolean builtinStage = isBuiltin(stageParts.get(0));
 
-                    if (rightBuiltin) {
-                        BuiltinExecutionResult result = executeBuiltin(rightParts, currentdirectory, System.out, System.err);
-                        currentdirectory = result.currentDirectory;
-                    } else {
-                        executeExternalCommand(rightParts, currentdirectory, pipelineBuffer.toByteArray(), System.out, System.err);
+                        if (lastStage) {
+                            if (builtinStage) {
+                                BuiltinExecutionResult result = executeBuiltin(
+                                        stageParts,
+                                        currentdirectory,
+                                        System.out,
+                                        System.err);
+                                currentdirectory = result.currentDirectory;
+                            } else {
+                                executeExternalCommand(
+                                        stageParts,
+                                        currentdirectory,
+                                        pipelineInput,
+                                        System.out,
+                                        System.err);
+                            }
+                        } else {
+                            java.io.ByteArrayOutputStream pipelineBuffer = new java.io.ByteArrayOutputStream();
+                            if (builtinStage) {
+                                BuiltinExecutionResult result = executeBuiltin(
+                                        stageParts,
+                                        currentdirectory,
+                                        pipelineBuffer,
+                                        System.err);
+                                currentdirectory = result.currentDirectory;
+                            } else {
+                                executeExternalCommand(
+                                        stageParts,
+                                        currentdirectory,
+                                        pipelineInput,
+                                        pipelineBuffer,
+                                        System.err);
+                            }
+                            pipelineInput = pipelineBuffer.toByteArray();
+                        }
                     }
                 }
 
