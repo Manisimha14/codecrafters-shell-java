@@ -1,3 +1,4 @@
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
@@ -94,11 +95,21 @@ public class Main {
             if (parts.isEmpty()) {
                 continue;
             }
-            String outputfile=null;
-            for(int index=0;index<parts.size();index++){
-                if(parts.get(index).equals(">") || parts.get(index).equals("1>")){
-                    if(index+1<parts.size()){
-                        outputfile=parts.get(index+1);
+            String outputfile = null;
+            String errorfile = null;
+            for (int index = 0; index < parts.size(); index++) {
+                String token = parts.get(index);
+                if (token.equals(">") || token.equals("1>")) {
+                    if (index + 1 < parts.size()) {
+                        outputfile = parts.get(index + 1);
+                        parts = new ArrayList<>(parts.subList(0, index));
+                    }
+                    break;
+                }
+                if (token.equals("2>")) {
+
+                    if (index + 1 < parts.size()) {
+                        errorfile = parts.get(index + 1);
                         parts = new ArrayList<>(parts.subList(0, index));
                     }
                     break;
@@ -108,23 +119,26 @@ public class Main {
             String cmd = parts.get(0);
 
             if (cmd.equals("echo")) {
-                String text=String.join(" ",parts.subList(1, parts.size()));
-                if(outputfile!=null){
-                    try (java.io.FileOutputStream fos= new java.io.FileOutputStream(outputfile)){
-                        fos.write((text+System.lineSeparator()).getBytes());
+                String text = String.join(" ", parts.subList(1, parts.size()));
+                if (errorfile != null) {
+                    new java.io.FileOutputStream(errorfile).close();
+                }
+                if (outputfile != null) {
+                    try (java.io.FileOutputStream fos = new java.io.FileOutputStream(outputfile)) {
+                        fos.write((text + System.lineSeparator()).getBytes());
 
-                        
                     } catch (Exception e) {
                         System.out.println(e);
-                        
+
                     }
-                }else{
+                } else {
                     System.out.println(text);
                 }
 
-               
-
             } else if (cmd.equals("pwd")) {
+                if (errorfile != null) {
+                    new java.io.FileOutputStream(errorfile).close();
+                }
                 if (outputfile != null) {
                     try (java.io.FileOutputStream fos = new java.io.FileOutputStream(outputfile)) {
                         fos.write((currentdirectory + System.lineSeparator()).getBytes());
@@ -136,7 +150,6 @@ public class Main {
                 } else {
                     System.out.println(currentdirectory);
                 }
-               
 
             } else if (cmd.equals("cd")) {
 
@@ -207,6 +220,9 @@ public class Main {
                         if (outputfile != null) {
                             pb.redirectOutput(new java.io.File(outputfile));
                         }
+                        if (errorfile != null) {
+                            pb.redirectError(new java.io.File(errorfile));
+                        }
 
                         Process process = pb.start();
 
@@ -222,20 +238,26 @@ public class Main {
                             });
                             stdoutThread.start();
                         }
-                        Thread stderrThread = new Thread(() -> {
-                            try {
-                                process.getErrorStream().transferTo(System.err);
-                            } catch (java.io.IOException e) {
+                        Thread stderrThread = null;
 
-                            }
-                        });
-                        
-                        stderrThread.start();
+                        if (errorfile == null) {
+                            stderrThread = new Thread(() -> {
+                                try {
+                                    process.getErrorStream().transferTo(System.err);
+                                } catch (IOException e) {
+                                }
+                            });
+                            stderrThread.start();
+                        }
+
+                       
                         if (stdoutThread != null) {
                             stdoutThread.join();
                         }
 
-                        stderrThread.join();
+                        if (stderrThread != null) {
+                            stderrThread.join();
+                        }
                         process.waitFor();
 
                         found = true;
